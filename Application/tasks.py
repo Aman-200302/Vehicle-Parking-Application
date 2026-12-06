@@ -56,7 +56,7 @@ def monthly_report():
 
 @shared_task(ignore_result = False, name = 'parkingLot_update')
 def parkingLot_update(user_name):
-    text = f'Hi Users, New Parking lot is added. Please check the app at https://127.0.0.1:5000'
+    text = f'Hi Users, New Parking lot is added. Please check the app at https://vehicle-parking-application.onrender.com'
     response = requests.post("https://chat.googleapis.com/v1/spaces/AAQAIPRBK4U/messages?key=AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI&token=RYqjT3UgBJe3APBjPBjAJfoIb2peTZpSAqpHaoxEXuo", json = {"text" : text}, headers = {"Content-type" : "application/json"})
     return "Parking lot update sent to user"    
 
