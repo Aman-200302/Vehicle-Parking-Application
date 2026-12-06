@@ -1,0 +1,62 @@
+from celery import shared_task      # shared task is given us from celery module which connect our tasks to our app just like to use our flask app we import current_app there.
+import datetime
+from .models import *
+import csv
+import os
+from .utils import formate_report
+from .mail import send_email
+import requests    # python module not flask just like fetch in js
+
+
+@shared_task(ignore_result = False, name = 'download_csv_report')       #using name for worker to identify 
+def csv_report(user_id):
+    user = User.query.filter_by(id=user_id).first()
+    reservations = Reservation.query.filter_by(user_id=user_id).all()   # get all reservations from database
+    csv_file_name = f'reservation_{datetime.datetime.now().strftime("%f")}.csv'#reservation_123456.csv
+    if not reservations:   # if no reservation found
+        with open(f'static/{csv_file_name}', 'w', newline="") as csvfile:
+            res_csv = csv.writer(csvfile, delimiter=",")
+            res_csv.writerow(['Sr No', 'Reservation ID', 'Spot ID', 'Parking Timestamp', 'Leaving Timestamp', 'Cost'])
+        return f"EMPTY::{csv_file_name}"
+
+    with open(f'static/{csv_file_name}', 'w', newline = "") as csvfile:
+    # csvfile = open(f'static/{csv_file_name}', w, newlinr = "")        # Same thing 
+        sr_no = 1
+        res_csv = csv.writer(csvfile, delimiter = ",")
+        res_csv.writerow(['Sr No', 'Reservation ID', 'Spot ID', 'Parking Timestamp', 'Leaving Timestamp', 'Cost'])
+        for res in reservations:
+            this_res = [sr_no, res.id, res.spot_id, res.parking_timestamp, res.leaving_timestamp, res.parking_cost]
+            res_csv.writerow(this_res)
+            sr_no += 1
+
+    return csv_file_name
+
+@shared_task(ignore_result = False, name = 'monthly_report')
+def monthly_report():
+    users = User.query.all()
+    for user in users[1:]:
+        user_data = {}
+        reservations = Reservation.query.filter_by(user_id = user.id).all()
+        user_data['username'] = user.user_name
+        user_data['email'] = user.email
+        user_res = []
+        for res in user.reservations:
+            this_res = {}
+            this_res["id"] = res.id
+            this_res["spot_id"] = res.spot_id
+            this_res["parking_timestamp"] = res.parking_timestamp
+            this_res["leaving_timestamp"] = res.leaving_timestamp if res.leaving_timestamp else "Not yet left"
+            this_res["parking_cost"] = res.parking_cost if res.parking_cost else "Not yet calculated"
+            user_res.append(this_res)
+        user_data["user_res"] = user_res
+        message = formate_report('static/mail_report.html', user_data)
+        send_email(user.email, subject="Monthly report - Vehicle Parking App", message=message)
+    return "Monthly report sent"
+
+
+@shared_task(ignore_result = False, name = 'parkingLot_update')
+def parkingLot_update(user_name):
+    text = f'Hi Users, New Parking lot is added. Please check the app at https://127.0.0.1:5000'
+    response = requests.post("https://chat.googleapis.com/v1/spaces/AAQAIPRBK4U/messages?key=AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI&token=RYqjT3UgBJe3APBjPBjAJfoIb2peTZpSAqpHaoxEXuo", json = {"text" : text}, headers = {"Content-type" : "application/json"})
+    return "Parking lot update sent to user"    
+

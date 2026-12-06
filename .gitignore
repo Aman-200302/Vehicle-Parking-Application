@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+dump.rdb
+celerybeat-schedule*
+instance/*.db
+static/reser*.csv

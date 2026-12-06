@@ -1,0 +1,120 @@
+<div>
+        <!-- Spot Modal -->
+        <div class="modal fade" id="spotModal" tabindex="-1" aria-labelledby="spotModalLabel" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title">Spot Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              </div>
+              <div class="modal-body" v-if="selectedSpot.status === 'O'">
+                <p><strong>Reservation ID:</strong> {{ selectedSpotDetails.id }}</p>
+                <p><strong>User:</strong> {{ selectedSpotDetails.user_id }}</p>
+                <p><strong>Start Time:</strong> {{ selectedSpotDetails.parking_timestamp }}</p>
+                <p><strong>Expected Leave:</strong> {{ selectedSpotDetails.leaving_timestamp || "Still Occupied" }}</p>
+              </div>
+
+              <div class="modal-body" v-else>
+                <p>This spot is <strong>Available</strong>.</p>
+                <button class="btn btn-danger w-100" @click="deleteSpot(selectedSpot)">Delete Spot</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Main Admin Dashboard -->
+        <div class="navbar navbar-expand-lg navbar-light bg-light border px-3">
+            <router-link to="/admin" class="btn my-2 mx-1 text-left">🚗 Vehicle Parking App</router-link>
+            <div class="d-flex">
+              <router-link to="/admin" class="btn btn-outline-primary mx-1">Home</router-link>
+              <router-link to="/admin/summary" class="btn btn-outline-secondary mx-1">Summary</router-link>
+              <router-link to="/admin/users" class="btn btn-outline-info mx-1">Users</router-link>
+              <router-link to="/profile" class="btn btn-outline-success mx-1">Profile</router-link>
+              <router-link to="/login" class="btn btn-outline-danger mx-1">Logout</router-link>
+            </div>
+          </div>
+        
+        <h3 class="text-start">Hello {{ user_name }}</h3>
+        <hr>
+        <p class="text-center">Manage Parking Lots and Spots</p>
+        <hr>
+        <div class="container mt-4">
+            <div class="my-1 text-left">
+                <button class="btn btn-primary my-2 " @click="showCreateForm">
+                            + Add New Parking Lot
+                </button>
+            </div>
+            <div class="row" >       
+            <!-- Parking Lots Display -->
+            <div :class="showForm ? 'col-md-8' : 'col-md-12'" style="height: 310px; overflow-y: scroll;">
+                <div v-for="lot in parkingLots" :key="lot.id" class=" d-flex card mb-3 shadow-sm" >
+                  <div class="card-header d-flex justify-content-between align-items-center">
+                      <strong>{{ lot.name }}</strong>
+                      <div>
+                      <button class="btn btn-sm btn-warning mx-1" @click="editLot(lot)">Update</button>
+                      <button class="btn btn-sm btn-danger" @click="deleteLot(lot.id)">Delete</button>
+                      </div>
+                  </div>
+                  <div class="card-body">
+                      <p><strong>Address:</strong> {{ lot.address }}</p>
+                      <p><strong>Pin Code:</strong> {{ lot.pin_code }}</p>
+                      <p><strong>Price:</strong> ₹{{ lot.price }}</p>
+                      <p><strong>Total Spots:</strong> {{ lot.number_of_spots }}</p>
+
+                      <!-- Spots as mini cards -->
+                      <div class="d-flex flex-wrap">
+                          <div
+                              v-for="(spot, index) in lot.spots"
+                              :key="spot.id"
+                              class="border rounded px-2 py-1 m-1"
+                              :class="spot.status === 'O' ? 'bg-danger text-white' : 'bg-success text-white'"
+                          >
+                          <button class="btn btn-sm" @click="editSpot(spot, lot.id)">Spot {{ index + 1 }} - {{ spot.status }}</button>
+                          </div>
+                  </div>
+
+                    <!-- Add Spot -->
+                    <div class="mt-2">
+                    <button class="btn btn-sm btn-primary" @click="addSpot(lot.id)">Add Spot</button>
+                    </div>
+                  </div>
+            </div>
+        </div>
+        </div>
+        </div>
+
+        <!-- Create/Update Lot Form -->
+        <div v-if="showForm" class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    {{ form.id ? "Update Lot" : "Add New Parking Lot" }}
+                    <button class="btn btn-sm btn-close float-end" @click="hideForm"></button>
+                </div>
+                <div class="card-body">
+                    <form @submit.prevent="submitForm">
+                        <div class="form-group mb-2">
+                            <label>Name</label>
+                            <input v-model="form.name" type="text" class="form-control" required>
+                        </div>
+                        <div class="form-group mb-2">
+                            <label>Address</label>
+                            <input v-model="form.address" type="text" class="form-control" required>
+                        </div>
+                        <div class="form-group mb-2">
+                            <label>Pin Code</label>
+                            <input v-model="form.pin_code" type="text" class="form-control" required>
+                        </div>
+                        <div class="form-group mb-2">
+                            <label>Price</label>
+                            <input v-model="form.price" type="number" class="form-control" required>
+                        </div>
+                        <button class="btn btn-success w-100" type="submit">
+                        {{ form.id ? "Update" : "Create" }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
