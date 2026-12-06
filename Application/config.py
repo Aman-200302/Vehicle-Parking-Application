@@ -1,3 +1,5 @@
+import os
+
 # all configration of application will be here like connecting our app to database(flask-sqlalchemy) or with flask-security
 class Config:
     DEBUG = False
