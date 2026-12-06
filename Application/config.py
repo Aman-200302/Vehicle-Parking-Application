@@ -2,6 +2,7 @@
 class Config:
     DEBUG = False
     SQLALCHEMY_TRACK_MODIFICATIONS = True   #these are just variables here
+    
 
 class LocalDevelopmentConfig(Config):
     # configurtion for database
@@ -15,6 +16,7 @@ class LocalDevelopmentConfig(Config):
     SECURITY_TOKEN_AUTHENTICATION_HEADER = "Authentication-Token"
 
     # configuration for Flask-Caching with Redis
+    REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
     CACHE_TYPE = "RedisCache"
     CACHE_DEFAULT_TIMEOUT = 300
-    CACHE_REDIS_URL = "redis://localhost:6379/1"
+    CACHE_REDIS_URL = REDIS_URL
