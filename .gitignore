@@ -5,3 +5,5 @@ dump.rdb
 celerybeat-schedule*
 instance/*.db
 static/reser*.csv
+.env
+instance/PV2.sqlite3

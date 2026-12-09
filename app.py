@@ -1,13 +1,22 @@
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+from celery.schedules import crontab  # crontab is a custome shedular
 from flask import Flask
-from Application.database import db
-from Application.models import User, Role
-from Application.config import LocalDevelopmentConfig
-from flask_security import Security, SQLAlchemyUserDatastore    # API's of flask security which contains various methods 
-from werkzeug.security import generate_password_hash
-from Application.celery_init import celery_init_app
-from celery.schedules import crontab    # crontab is a custome shedular
-from Application.extensions import cache
 from flask_cors import CORS
+from flask_security import (  # API's of flask security which contains various methods 
+    Security,
+    SQLAlchemyUserDatastore,
+)
+from werkzeug.security import generate_password_hash
+
+from Application.celery_init import celery_init_app
+from Application.config import LocalDevelopmentConfig
+from Application.database import db
+from Application.extensions import cache
+from Application.models import Role, User
 
 
 def create_app():
