@@ -1,11 +1,15 @@
-from celery import shared_task      # shared task is given us from celery module which connect our tasks to our app just like to use our flask app we import current_app there.
-import datetime
-from .models import *
 import csv
+import datetime
 import os
-from .utils import formate_report
+
+import requests  # python module not flask just like fetch in js
+from celery import (
+    shared_task,  # shared task is given us from celery module which connect our tasks to our app just like to use our flask app we import current_app there.
+)
+
 from .mail import send_email
-import requests    # python module not flask just like fetch in js
+from .models import *
+from .utils import formate_report
 
 
 @shared_task(ignore_result = False, name = 'download_csv_report')       #using name for worker to identify 
@@ -56,7 +60,35 @@ def monthly_report():
 
 @shared_task(ignore_result = False, name = 'parkingLot_update')
 def parkingLot_update(user_name):
-    text = f'Hi Users, New Parking lot is added. Please check the app at https://vehicle-parking-application.onrender.com'
+    text = 'Hi Users, New Parking lot is added. Please check the app at https://vehicle-parking-application.onrender.com'
     response = requests.post("https://chat.googleapis.com/v1/spaces/AAQAIPRBK4U/messages?key=AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI&token=RYqjT3UgBJe3APBjPBjAJfoIb2peTZpSAqpHaoxEXuo", json = {"text" : text}, headers = {"Content-type" : "application/json"})
     return "Parking lot update sent to user"    
 
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=10, name='send_otp_email')
+def send_otp_email(self, recipient_email: str, otp: str, user_name: str = "Driver") -> str:
+    """
+    Sends a 6-digit registration OTP email asynchronously.
+    Retries up to 3 times if the SMTP server transiently fails.
+    """
+    subject = "Verify Your Vehicle Parking Account - OTP"
+    body = f"""
+    <html>
+      <body style="font-family: Arial, sans-serif; color: #1e293b;">
+        <h2>Welcome, {user_name}!</h2>
+        <p>Use the following One-Time Password (OTP) to complete your registration:</p>
+        <div style="font-size: 24px; font-weight: bold; letter-spacing: 4px; 
+                    padding: 12px 20px; background: #f1f5f9; display: inline-block; 
+                    border-radius: 6px; margin: 12px 0;">
+          {otp}
+        </div>
+        <p>This code expires in <strong>5 minutes</strong>. Do not share it with anyone.</p>
+      </body>
+    </html>
+    """
+    try:
+        send_email(to_address=recipient_email, subject=subject, message=body)
+        return f"OTP sent to {recipient_email}"
+    except Exception as exc:
+        raise self.retry(exc=exc)
