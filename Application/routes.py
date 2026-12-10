@@ -4,6 +4,7 @@ import secrets
 from datetime import datetime
 
 from celery.result import AsyncResult
+from dotenv import load_dotenv
 from flask import current_app as app
 from flask import jsonify, render_template, request, send_from_directory
 from flask_security import (  #login_user() load user to session after logged in
@@ -14,14 +15,18 @@ from flask_security import (  #login_user() load user to session after logged in
     roles_accepted,
     roles_required,
 )
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from Application.extensions import cache
 
 from .database import db
 from .models import *
-from .tasks import csv_report, monthly_report, parkingLot_update, send_otp_email
+from .tasks import csv_report, parkingLot_update
 from .utils import role_list
+
+load_dotenv()
 
 
 @app.route('/')  # starting point of application on which our Vue js will run
@@ -79,106 +84,95 @@ def login():
 OTP_TTL_SECONDS = 300  # 5 minutes
 MAX_OTP_ATTEMPTS = 3
 
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
+
+@app.route("/api/auth/google", methods=["POST"])
+def google_auth():
+    """
+    Verifies a Google Identity Services ID token, finds or creates the User
+    via Flask-Security datastore, and returns a standard auth-token.
+    """
+    data = request.get_json(silent=True) or {}
+    token = data.get("credential")
+
+    if not token:
+        return jsonify({"message": "Missing Google credential token."}), 400
+
+    if not GOOGLE_CLIENT_ID:
+        return jsonify({"message": "Google OAuth is not configured on the server."}), 500
+
+    try:
+        # Verifies signature, expiry, issuer, and audience against your Client ID
+        idinfo = id_token.verify_oauth2_token(
+            token,
+            google_requests.Request(),
+            GOOGLE_CLIENT_ID,
+        )
+    except ValueError:
+        return jsonify({"message": "Invalid or expired Google token."}), 401
+
+    if not idinfo.get("email_verified"):
+        return jsonify({"message": "Google account email is not verified."}), 400
+
+    email = idinfo["email"].strip().lower()
+    user_name = idinfo.get("name") or email.split("@")[0]
+
+    user = app.security.datastore.find_user(email=email)
+
+    # First-time Google user: auto-register with a random unguessable password hash
+    if not user:
+        user = app.security.datastore.create_user(
+            email=email,
+            user_name=user_name,
+            password=generate_password_hash(secrets.token_urlsafe(32)),
+            roles=["User"],
+        )
+        db.session.commit()
+
+    if not user.active:
+        return jsonify({"message": "Account is disabled."}), 403
+
+    login_user(user)
+    return jsonify({
+        "id": user.id,
+        "user_name": user.user_name,
+        "auth-token": user.get_auth_token(),
+        "roles": role_list(user.roles),
+    }), 200
+
+
 
 def _otp_cache_key(email: str) -> str:
     return f"reg_otp:{email.strip().lower()}"
 
 
-@app.route("/api/register/request-otp", methods=["POST"])
-def request_registration_otp():
-    """
-    Step 1: Validate registration fields, cache hashed user data + OTP,
-    and trigger the Celery email task.
-    """
-    data = request.get_json(silent=True) or {}
+@app.post('/api/register')
+def create_user():
+    credential = request.get_json() or {}
+    email = (credential.get("email") or "").strip().lower()
+    user_name = (credential.get("user_name") or "").strip()
+    password = credential.get("password") or ""
 
-    email = (data.get("email") or "").strip().lower()
-    password = data.get("password") or ""
-    user_name = (data.get("user_name") or "").strip()
+    if not email or not user_name or not password:
+        return jsonify({
+            "message": "Email, username, and password are required!"
+        }), 400
 
-    if not email or not password or not user_name:
-        return jsonify({"message": "User name, email, and password are required."}), 400
-
-    # Check existing user using Flask-Security datastore
-    if app.security.datastore.find_user(email=email):
-        return jsonify({"message": "An account with this email already exists."}), 409
-
-    # Generate a cryptographically secure 6-digit OTP
-    otp = f"{secrets.randbelow(1_000_000):06d}"
-
-    # Pre-hash password so plaintext credentials are never stored in cache
-    pending_registration = {
-        "email": email,
-        "password_hash": generate_password_hash(password),
-        "user_name": user_name,
-        "otp": otp,
-        "attempts": 0,
-    }
-
-    cache.set(_otp_cache_key(email), pending_registration, timeout=OTP_TTL_SECONDS)
-
-    # Dispatch email asynchronously via Celery
-    send_otp_email.delay(recipient_email=email, otp=otp, user_name=user_name)
-
-    return jsonify({
-        "message": "OTP sent to your email. Please verify within 5 minutes.",
-        "expires_in": OTP_TTL_SECONDS,
-    }), 200
-
-
-@app.route("/api/register/verify-otp", methods=["POST"])
-def verify_registration_otp():
-    """
-    Step 2: Verify the submitted OTP against cached data and commit the new user.
-    """
-    data = request.get_json(silent=True) or {}
-
-    email = (data.get("email") or "").strip().lower()
-    submitted_otp = (data.get("otp") or "").strip()
-
-    if not email or not submitted_otp:
-        return jsonify({"message": "Email and OTP are required."}), 400
-
-    cache_key = _otp_cache_key(email)
-    pending_data = cache.get(cache_key)
-
-    if not pending_data:
-        return jsonify({"message": "OTP expired or no registration found. Please request a new OTP."}), 400
-
-    # Constant-time comparison to prevent timing attacks
-    if not hmac.compare_digest(submitted_otp, pending_data["otp"]):
-        attempts = pending_data.get("attempts", 0) + 1
-        if attempts >= MAX_OTP_ATTEMPTS:
-            cache.delete(cache_key)
-            return jsonify({"message": "Maximum verification attempts exceeded. Please request a new OTP."}), 429
-
-        pending_data["attempts"] = attempts
-        cache.set(cache_key, pending_data, timeout=OTP_TTL_SECONDS)
-        remaining = MAX_OTP_ATTEMPTS - attempts
-        return jsonify({"message": f"Invalid OTP. {remaining} attempt(s) remaining."}), 400
-
-    # Prevent race-condition duplicates
-    if app.security.datastore.find_user(email=email):
-        cache.delete(cache_key)
-        return jsonify({"message": "Account already registered."}), 409
-
-    # Create user via Flask-Security datastore so fs_uniquifier, active, and roles are set properly
-    try:
+    if not app.security.datastore.find_user(email=email):
         app.security.datastore.create_user(
-            email=pending_data["email"],
-            user_name=pending_data["user_name"],
-            password=pending_data["password_hash"],
-            roles=["User"],
+            email=email,
+            user_name=user_name,
+            password=generate_password_hash(password),
+            roles=["User"]
         )
         db.session.commit()
-    except Exception:
-        db.session.rollback()
-        return jsonify({"message": "Database error while creating account."}), 500
-
-    # Clean up temporary cache entry
-    cache.delete(cache_key)
-
-    return jsonify({"message": "Email verified and registration complete. You can now log in."}), 201
+        return jsonify({
+            "message": "User created successfully!"
+        }), 201
+    else:
+        return jsonify({
+            "message": "User already exists!"
+        }), 400
 
 
 @app.route('/api/logout', methods=['POST'])
