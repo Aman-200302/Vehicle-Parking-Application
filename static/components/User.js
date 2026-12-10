@@ -82,9 +82,10 @@ export default {
           </div>
 
           <div style="max-height: 65vh; overflow-y: auto;">
-            <template v-for="reservation in userReservation" :key="reservation.id">
+            <template v-for="reservation in userReservation">
               <div
                 v-if="reservation.leaving_timestamp === null"
+                :key="reservation.id"
                 class="card-body border-bottom"
               >
                 <div class="mb-2">
