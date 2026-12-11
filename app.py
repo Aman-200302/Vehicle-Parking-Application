@@ -26,6 +26,7 @@ def create_app():
     cache.init_app(app)
     datastore = SQLAlchemyUserDatastore(db, User, Role)
     app.security = Security(app, datastore)
+    app.app_context().push()
     return app
 
 
