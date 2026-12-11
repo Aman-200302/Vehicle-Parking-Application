@@ -3,7 +3,12 @@ import os
 # all configration of application will be here like connecting our app to database(flask-sqlalchemy) or with flask-security
 class Config:
     DEBUG = False
-    SQLALCHEMY_TRACK_MODIFICATIONS = True   #these are just variables here
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_DATABASE_URI = get_database_uri()
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "pool_recycle": 280,
+    }
     
 
 class LocalDevelopmentConfig(Config):
