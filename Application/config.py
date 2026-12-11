@@ -8,7 +8,13 @@ class Config:
 
 class LocalDevelopmentConfig(Config):
     # configurtion for database
-    SQLALCHEMY_DATABASE_URI =  "sqlite:///PV2.sqlite3"  #it tells that where to create the db and what will be the name of db 
+    def get_database_uri():
+    db_url = os.environ.get("DATABASE_URL")
+    if db_url:
+        if db_url.startswith("postgres://"):
+            db_url = db_url.replace("postgres://", "postgresql://", 1)
+        return db_url
+    return "sqlite:///PV2.sqlite3"
 
     # configuration for security
     SECRET_KEY = "this-is-a-secret-key"      #secret key helps us to encrypt the user credentials in the session

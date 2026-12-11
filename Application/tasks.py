@@ -57,12 +57,27 @@ def monthly_report():
         send_email(user.email, subject="Monthly report - Vehicle Parking App", message=message)
     return "Monthly report sent"
 
+GCHAT_WEBHOOK_URL = os.environ.get("GCHAT_WEBHOOK_URL")
 
-@shared_task(ignore_result = False, name = 'parkingLot_update')
+
+@shared_task(ignore_result=False, name="parkingLot_update")
 def parkingLot_update(user_name):
-    text = 'Hi Users, New Parking lot is added. Please check the app at https://vehicle-parking-application.onrender.com'
-    response = requests.post("https://chat.googleapis.com/v1/spaces/AAQAIPRBK4U/messages?key=AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI&token=RYqjT3UgBJe3APBjPBjAJfoIb2peTZpSAqpHaoxEXuo", json = {"text" : text}, headers = {"Content-type" : "application/json"})
-    return "Parking lot update sent to user"    
+    if not GCHAT_WEBHOOK_URL:
+        raise ValueError("GCHAT_WEBHOOK_URL environment variable is not set.")
+
+    text = f"Hi Users, New Parking lot is added by {user_name}. Please check the app at https://vehicle-parking-application.onrender.com"
+    response = requests.post(
+        GCHAT_WEBHOOK_URL,
+        json={"text": text},
+        headers={"Content-Type": "application/json"},
+        timeout=10,
+    )
+
+    if not response.ok:
+        print(f"Google Chat webhook failed [{response.status_code}]: {response.text}")
+        response.raise_for_status()
+
+    return "Parking lot update sent to user"   
 
 
 

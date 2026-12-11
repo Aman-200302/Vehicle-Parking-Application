@@ -18,6 +18,8 @@ from Application.database import db
 from Application.extensions import cache
 from Application.models import Role, User
 
+from sqlalchemy.exc import IntegrityError, OperationalError
+
 
 def create_app():
     app = Flask(__name__)       
@@ -42,21 +44,32 @@ CORS(app, resources={
     }
 })
 
-with app.app_context():        
-    db.create_all()         
+with app.app_context():  
 
-    app.security.datastore.find_or_create_role(name = "Admin", description = "Superuser of app")     
-    app.security.datastore.find_or_create_role(name = "User", description = "Regular user")  
-    db.session.commit()
+    try:
+        db.create_all()
+    except OperationalError:
+        db.session.rollback()
+
+    try:
+        app.security.datastore.find_or_create_role(name="Admin", description="Superuser")
+        app.security.datastore.find_or_create_role(name="User", description="General User")
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
 
    
-    if not app.security.datastore.find_user(email = 'user0@admin.com'):
-        app.security.datastore.create_user(email = 'user0@admin.com',
-                                           user_name = "Admin",
-                                           password = generate_password_hash("1234"),       
-                                           roles = ["Admin", "User"])   
-    db.session.commit()
-
+    try:
+        if not app.security.datastore.find_user(email="user0@admin.com"):
+            app.security.datastore.create_user(
+                email="user0@admin.com",
+                user_name="Admin",
+                password=generate_password_hash("1234"),
+                roles=["Admin"],
+            )
+            db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
 
 from Application.routes import *
         

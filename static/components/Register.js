@@ -2,7 +2,10 @@ export default {
     template: `
     <div>
         <div class="navbar navbar-light bg-light">
-            <router-link to="/" class="btn my-2 mx-1 text-left">🚗 Vehicle Parking App</router-link>
+            <router-link to="/" class="navbar-brand fw-bold text-primary d-flex align-items-center gap-2 mb-0">
+                    <span style="font-size: 1.35rem;">🚗</span>
+                    <span>SmartPark</span>
+                </router-link>
         </div>
 
         <div class="row border">

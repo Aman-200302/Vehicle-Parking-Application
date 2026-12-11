@@ -3,7 +3,10 @@ export default {
   <div class="min-vh-100 bg-light pb-5">
   <!-- Navbar -->
   <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm mb-4 px-4">
-    <router-link to="/user" class="navbar-brand fw-bold">🚗 Vehicle Parking App</router-link>
+    <router-link to="/" class="navbar-brand fw-bold text-primary d-flex align-items-center gap-2 mb-0">
+                    <span style="font-size: 1.35rem;">🚗</span>
+                    <span>SmartPark</span>
+                </router-link>
     <div class="d-flex gap-2 ms-auto">
       <router-link to="/user" class="btn btn-primary btn-sm">Home</router-link>
       <router-link to="/user/summary" class="btn btn-outline-secondary btn-sm">Summary</router-link>
